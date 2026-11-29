@@ -85,8 +85,11 @@ export interface Runner {
 export interface RunnerJob {
   /** Absent for queued v1 jobs. V2 signs projectId with the existing Ed25519 key. */
   protocolVersion?: 2 | 3;
-  publicationTargets?: Array<{repo: string; branch: string; base: string; appId: string; installationId: string; slug: string; sha?: string}>;
+  publicationTargets?: Array<{repo: string; branch: string; base: string; appId: string; installationId: string; slug: string; sha?: string; existingBranch?: boolean; newBranch?: boolean}>;
   recoveryOf?: string;
+  /** Failed execution whose committed local work may seed this signed development job. */
+  continuationOf?: string;
+  continuationHeads?: Array<{ repo: string; headSha: string }>;
   /** Snapshot firmado del ajuste del agente; ausente equivale a draft. */
   prPublicationMode?: AgentPrPublicationMode;
   id: string;

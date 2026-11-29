@@ -41,7 +41,7 @@ export function DevelopmentSection({ issue }: { issue: Issue }) {
 
   const submit = async () => {
     if (submitting.current) return;
-    if (status?.unpublishedChanges && !window.confirm('Hay commits de una ejecución anterior que no figuran en los PR. La nueva ejecución puede comenzar sin ellos y volver a hacer ese trabajo. ¿Querés continuar?')) return;
+    if (status?.unpublishedChanges && !status.partialRecovery && !window.confirm('Hay commits de una ejecución anterior que no figuran en los PR. La nueva ejecución puede comenzar sin ellos y volver a hacer ese trabajo. ¿Querés continuar?')) return;
     submitting.current = true;
     setBusy(true);
     setError(null);
@@ -63,7 +63,7 @@ export function DevelopmentSection({ issue }: { issue: Issue }) {
       setBusy(false);
     }
   };
-  const isRework = issue.review?.state === 'changes_requested' || status?.mode === 'rework';
+  const isRework = ['changes_requested', 'needs_human'].includes(issue.review?.state || '') || status?.mode === 'rework';
   const view = developmentPresentation(status, busy, isRework);
   const limit = budgetReason(status?.reason);
   return (
@@ -76,7 +76,8 @@ export function DevelopmentSection({ issue }: { issue: Issue }) {
         </button>
       </div>
       <p role="status" className="text-xs text-secondary">{view.stateText}</p>
-      {status?.unpublishedChanges && <p role="alert" className="text-xs text-priority-urgent">La última autoverificación registra commits que todavía no figuran en los PR. Revisá su publicación o sincronización antes de continuar: una nueva ejecución puede no incluirlos.</p>}
+      {status?.partialRecovery && <p role="status" className="text-xs text-secondary">El Runner original verificará y retomará los commits conservados. Si no puede recuperar el trabajo de forma segura, detendrá la ejecución y mostrará el diagnóstico.</p>}
+      {status?.unpublishedChanges && !status.partialRecovery && <p role="alert" className="text-xs text-priority-urgent">La última autoverificación registra commits que todavía no figuran en los PR. Revisá su publicación o sincronización antes de continuar: una nueva ejecución puede no incluirlos.</p>}
       {issue.manualBudgetHold && <p className="text-xs text-secondary">Una ejecución superó un límite: las siguientes ejecuciones de esta incidencia requieren una solicitud manual.</p>}
       {status?.reason && <p className="text-xs text-secondary">{limit ? `Se alcanzó ${limit.description}.` : status.reason}</p>}
       {!status?.active && issue.agent?.blockedReason && issue.agent.blockedReason !== status?.reason && <p role="status" className="text-xs text-secondary">Último resultado: {issue.agent.blockedReason}</p>}

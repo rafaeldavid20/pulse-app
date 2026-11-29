@@ -132,3 +132,25 @@ it('updates development from signals and never polls an unchanged view',async()=
   await act(async()=>{await vi.advanceTimersByTimeAsync(30_000);});
   expect(call).toHaveBeenCalledTimes(2);
 });
+
+it('offers a signed recovery without asking to discard unpublished work', async () => {
+  server = {state:'failed',available:true,active:false,mode:'task',partialRecovery:true,unpublishedChanges:true};
+  const confirm=vi.spyOn(window,'confirm');
+  render(<DevelopmentSection issue={issue} />);
+  const button=await screen.findByRole('button',{name:'Retomar trabajo'});
+  await waitFor(()=>expect((button as HTMLButtonElement).disabled).toBe(false));
+  expect(screen.getByText(/verificará y retomará los commits/)).toBeTruthy();
+  fireEvent.click(button);
+  await waitFor(()=>expect(call.mock.calls.some(([code])=>code==='issues.requestDevelopment')).toBe(true));
+  expect(confirm).not.toHaveBeenCalled(); confirm.mockRestore();
+});
+
+it('offers the same correction action for an escalated QA rejection in progress', async () => {
+  server={state:'idle',available:true,active:false,mode:'rework'};
+  const escalated={...issue,review:{state:'needs_human',attempt:2}} as Issue;
+  render(<DevelopmentSection issue={escalated} />);
+  const button=await screen.findByRole('button',{name:'Corregir todos los hallazgos'});
+  await waitFor(()=>expect((button as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(button);
+  await waitFor(()=>expect(call.mock.calls.some(([code])=>code==='issues.requestDevelopment')).toBe(true));
+});
