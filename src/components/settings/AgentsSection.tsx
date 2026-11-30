@@ -193,6 +193,7 @@ function CreateAgentModal({
           >
             <option value="claude">Claude</option>
             <option value="codex">Codex</option>
+            <option value="antigravity">Gemini vía Antigravity (Google AI Pro / Ultra)</option>
           </select>
         </div>
         <div className="flex flex-col gap-1">
