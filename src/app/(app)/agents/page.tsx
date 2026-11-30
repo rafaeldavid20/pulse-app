@@ -29,7 +29,7 @@ function tokenTotal(run: RunnerUsageRun): number | null {
   return run.usage ? run.usage.inputTokens + run.usage.outputTokens : null;
 }
 
-const providerNames = { claude: 'Claude', codex: 'Codex', gemini: 'Gemini', chatgpt: 'ChatGPT' };
+const providerNames = { claude: 'Claude', codex: 'Codex', gemini: 'Gemini CLI', antigravity: 'Antigravity', chatgpt: 'ChatGPT' };
 
 export default function AgentUsagePage() {
   const workspaceId = useAppStore((state) => state.activeWorkspace?.id);
@@ -46,7 +46,7 @@ export default function AgentUsagePage() {
   const runs = useMemo(() => {
     const allowed = new Map(agents.map((agent) => [agent.id, agent.runnerId]));
     return (data?.runs ?? [])
-      .filter((run) => allowed.get(run.agentId) === run.runnerId && (run.provider === 'claude' || run.provider === 'codex' || run.provider === 'gemini'))
+      .filter((run) => allowed.get(run.agentId) === run.runnerId && (run.provider === 'claude' || run.provider === 'codex' || run.provider === 'gemini' || run.provider === 'antigravity'))
       .sort((a, b) => b.startedAt.localeCompare(a.startedAt));
   }, [data, agents]);
 
