@@ -148,7 +148,7 @@ export function RunnersSection() {
         </Button>
       </div>
       <p className="text-xs text-secondary">
-        Un Runner es la máquina que mantiene tus sesiones de Claude o Codex de forma local. Pulse nunca guarda esas credenciales.
+        Un Runner es la máquina que mantiene tus sesiones de Claude, Codex o Gemini de forma local. Pulse nunca guarda esas credenciales.
       </p>
       <Button size="sm" className="self-start" onClick={() => setPairing(true)}>Vincular Runner</Button>
 

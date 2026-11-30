@@ -29,6 +29,8 @@ function tokenTotal(run: RunnerUsageRun): number | null {
   return run.usage ? run.usage.inputTokens + run.usage.outputTokens : null;
 }
 
+const providerNames = { claude: 'Claude', codex: 'Codex', gemini: 'Gemini', chatgpt: 'ChatGPT' };
+
 export default function AgentUsagePage() {
   const workspaceId = useAppStore((state) => state.activeWorkspace?.id);
   const setPeekIssueId = useIssueStore((state) => state.setPeekIssueId);
@@ -44,7 +46,7 @@ export default function AgentUsagePage() {
   const runs = useMemo(() => {
     const allowed = new Map(agents.map((agent) => [agent.id, agent.runnerId]));
     return (data?.runs ?? [])
-      .filter((run) => allowed.get(run.agentId) === run.runnerId && (run.provider === 'claude' || run.provider === 'codex'))
+      .filter((run) => allowed.get(run.agentId) === run.runnerId && (run.provider === 'claude' || run.provider === 'codex' || run.provider === 'gemini'))
       .sort((a, b) => b.startedAt.localeCompare(a.startedAt));
   }, [data, agents]);
 
@@ -97,7 +99,7 @@ export default function AgentUsagePage() {
                 const cacheRead = measured.reduce((total, run) => total + (run.usage!.cacheReadInputTokens ?? 0), 0);
                 const cacheWrite = measured.reduce((total, run) => total + (run.usage!.cacheCreationInputTokens ?? 0), 0);
                 const priced = own.filter((run) => run.costUsd != null);
-                const provider = agent.kind === 'claude' ? 'Claude' : agent.kind === 'codex' ? 'Codex' : agent.kind;
+                const provider = providerNames[agent.kind];
                 return <article key={agent.id} className="rounded-xl border border-default bg-surface p-4 space-y-3">
                   <div className="flex items-center justify-between gap-2"><h2 className="font-semibold text-primary flex items-center gap-2"><Bot className="w-4 h-4 text-accent" />{agent.displayName}</h2><span className="text-xs text-tertiary">{provider}</span></div>
                   <div className="text-2xl font-semibold tabular-nums text-primary">{measured.length ? count(input + output) : 'Sin datos'} <span className="text-xs font-normal text-secondary">tokens</span></div>
@@ -126,7 +128,7 @@ export default function AgentUsagePage() {
                 <div className="divide-y divide-subtle">{runs.map((run) => {
                   const agent = agents.find((item) => item.id === run.agentId);
                   return <div key={run.id} className="p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
-                    <div className="space-y-1"><p className="font-medium text-primary">{agent?.displayName} · {run.provider === 'claude' ? 'Claude' : 'Codex'} · {run.mode}</p>
+                    <div className="space-y-1"><p className="font-medium text-primary">{agent?.displayName} · {providerNames[run.provider]} · {run.mode}</p>
                       <p className="text-tertiary">{new Date(run.startedAt).toLocaleString('es-AR')} · {run.outcome ?? 'En curso'}</p>
                       <p className="text-secondary">Entrada {count(run.usage?.inputTokens)} · Salida {count(run.usage?.outputTokens)} · Caché leída {count(run.usage?.cacheReadInputTokens)} · Caché creada {count(run.usage?.cacheCreationInputTokens)} · Costo {run.costUsd == null ? 'Sin datos' : money.format(run.costUsd)}</p>
                     </div>
