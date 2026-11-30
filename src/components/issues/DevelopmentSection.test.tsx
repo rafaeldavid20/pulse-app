@@ -20,13 +20,20 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 describe('issue development recovery', () => {
+  it.each(['todo', 'in_progress'] as const)('allows requesting development from %s', async status => {
+    render(<DevelopmentSection issue={{ ...issue, status }} />);
+    const button = await screen.findByRole('button', { name: 'Trabajar con agente' });
+    await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(button);
+    await waitFor(() => expect(call.mock.calls.some(([code]) => code === 'issues.requestDevelopment')).toBe(true));
+  });
   it('keeps the action visible after a historical claim and labels QA rework independently of old marks', async () => {
     const rework = { ...issue, review: { state: 'changes_requested', attempt: 1, reworkDispatchedForAttempt: 1 } } as Issue;
     render(<DevelopmentSection issue={rework} />);
-    await waitFor(() => expect((screen.getByRole('button', { name: 'Corregir findings' }) as HTMLButtonElement).disabled).toBe(false));
-    expect(screen.getByText(/mismos PRs/)).toBeTruthy();
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Corregir todos los hallazgos' }) as HTMLButtonElement).disabled).toBe(false));
+    expect(screen.getByText(/PR existentes/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Indicaciones adicionales (opcional)'), { target: { value: ' Revisá ambos repos. ' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Corregir findings' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Corregir todos los hallazgos' }));
     await waitFor(() => expect(call.mock.calls.find(([code]) => code === 'issues.requestDevelopment')?.[1].comment).toBe('Revisá ambos repos.'));
   });
 
@@ -34,7 +41,7 @@ describe('issue development recovery', () => {
     let acknowledge!: (value: { jobId: string }) => void;
     call.mockImplementation((code: string) => code === 'issues.developmentStatus' ? Promise.resolve(server) : new Promise(resolve => { acknowledge = resolve; }));
     render(<DevelopmentSection issue={issue} />);
-    const button = await screen.findByRole('button', { name: 'Ejecutar desarrollo' });
+    const button = await screen.findByRole('button', { name: 'Trabajar con agente' });
     await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(button); fireEvent.click(button);
     expect(screen.getByRole('status').textContent).toMatch(/esperando confirmación/);
@@ -54,7 +61,7 @@ describe('issue development recovery', () => {
     first.unmount();
     server = { state: 'failed', available: true, active: false, mode: 'task', jobId: 'live-job' };
     render(<DevelopmentSection issue={issue} />);
-    await waitFor(() => expect((screen.getByRole('button', { name: 'Reintentar desarrollo' }) as HTMLButtonElement).disabled).toBe(false));
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Reintentar con agente' }) as HTMLButtonElement).disabled).toBe(false));
   });
 
   it('preserves an uncertain request ID across reload and retries the same request', async () => {
@@ -97,6 +104,22 @@ describe('issue development recovery', () => {
     render(<DevelopmentSection issue={issue} />);
     expect(await screen.findByRole('button', {name:'Continuar traspaso'})).toBeTruthy();
   });
+
+  it('labels a returned QA review as rework when the server selects that mode', async () => {
+    server = { state: 'idle', available: true, active: false, mode: 'rework' };
+    render(<DevelopmentSection issue={{ ...issue, review: { state: 'pending' } } as Issue} />);
+    expect(await screen.findByRole('button', { name: 'Corregir todos los hallazgos' })).toBeTruthy();
+    expect(screen.getByLabelText('Indicaciones adicionales (opcional)')).toBeTruthy();
+  });
+
+  it('warns when a prior self-check refers to commits not reflected in the PR', async () => {
+    server = { state: 'failed', available: true, active: false, mode: 'rework', unpublishedChanges: true };
+    render(<DevelopmentSection issue={{ ...issue, review: { state: 'changes_requested' } } as Issue} />);
+    expect((await screen.findByRole('alert')).textContent).toMatch(/nueva ejecución puede no incluirlos/);
+    vi.spyOn(window, 'confirm').mockReturnValueOnce(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Corregir todos los hallazgos' }));
+    expect(call.mock.calls.some(([code]) => code === 'issues.requestDevelopment')).toBe(false);
+  });
 });
 
 it('updates development from signals and never polls an unchanged view',async()=>{
@@ -108,4 +131,26 @@ it('updates development from signals and never polls an unchanged view',async()=
   expect(screen.getByText('En cola en el Runner.')).toBeTruthy();
   await act(async()=>{await vi.advanceTimersByTimeAsync(30_000);});
   expect(call).toHaveBeenCalledTimes(2);
+});
+
+it('offers a signed recovery without asking to discard unpublished work', async () => {
+  server = {state:'failed',available:true,active:false,mode:'task',partialRecovery:true,unpublishedChanges:true};
+  const confirm=vi.spyOn(window,'confirm');
+  render(<DevelopmentSection issue={issue} />);
+  const button=await screen.findByRole('button',{name:'Retomar trabajo'});
+  await waitFor(()=>expect((button as HTMLButtonElement).disabled).toBe(false));
+  expect(screen.getByText(/verificará y retomará los commits/)).toBeTruthy();
+  fireEvent.click(button);
+  await waitFor(()=>expect(call.mock.calls.some(([code])=>code==='issues.requestDevelopment')).toBe(true));
+  expect(confirm).not.toHaveBeenCalled(); confirm.mockRestore();
+});
+
+it('offers the same correction action for an escalated QA rejection in progress', async () => {
+  server={state:'idle',available:true,active:false,mode:'rework'};
+  const escalated={...issue,review:{state:'needs_human',attempt:2}} as Issue;
+  render(<DevelopmentSection issue={escalated} />);
+  const button=await screen.findByRole('button',{name:'Corregir todos los hallazgos'});
+  await waitFor(()=>expect((button as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(button);
+  await waitFor(()=>expect(call.mock.calls.some(([code])=>code==='issues.requestDevelopment')).toBe(true));
 });
