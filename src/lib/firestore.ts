@@ -882,7 +882,7 @@ export interface RunnerUsageRun {
   issueId: string;
   agentId: string;
   runnerId: string;
-  provider: 'claude' | 'codex' | 'gemini' | 'antigravity';
+  provider: 'claude' | 'codex' | 'antigravity';
   mode: string;
   startedAt: string;
   outcome?: string;
